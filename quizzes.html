@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مسار — الاختبارات</title>
+<meta name="description" content="اختبار تحديد المستوى، اختبار بعد كل كورس، وامتحان نهائي للمستوى الأول.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230E7C66'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white' font-family='sans-serif'%3E%D9%85%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<header class="site-head" id="site-head"></header>
+
+<main class="page">
+  <div class="wrap" id="app"></div>
+</main>
+
+<footer class="site-foot" id="site-foot"></footer>
+
+<script src="lessons.js"></script>
+<script src="content.js"></script>
+<script src="app.js"></script>
+<script>
+(function () {
+  Masar.renderHeader('quizzes.html');
+  Masar.renderFooter();
+
+  var app = document.getElementById('app');
+  var qs = new URLSearchParams(location.search);
+  var active = qs.get('q');
+
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+
+  /* ---------- list ---------- */
+  function renderList() {
+    var s = Masar.Store.get();
+    var order = ['placement'].concat(window.STAGES.map(function (x) { return x.key; })).concat(['final']);
+
+    var cards = order.map(function (key) {
+      var q = window.QUIZZES[key];
+      if (!q) return '';
+      var rec = s.quiz[key];
+      var st = key === 'placement' ? null : (key === 'final' ? null : Masar.stageByKey(key));
+      var label = st ? st.title : (key === 'placement' ? 'من أول يوم' : 'امتحان نهائي');
+      var color = st ? st.color : '#DFA03C';
+      var scoreHtml = rec
+        ? '<span class="score">' + A(rec.score) + ' من ' + A(rec.total) + '</span>'
+        : '<span class="score" style="background:#F1EBDD;color:#525C71">متعملش</span>';
+      return '<a class="card quiz-card" href="quizzes.html?q=' + key + '" style="text-decoration:none">' +
+        '<span class="ico" style="background:' + color + '1f;color:' + color + '" aria-hidden="true">' +
+          '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>' +
+        '</span>' +
+        '<span style="flex:1;min-width:0"><h3>' + q.title + '</h3>' +
+        '<p>' + A(q.questions.length) + ' أسئلة · ' + label + '</p></span>' + scoreHtml +
+      '</a>';
+    }).join('');
+
+    app.innerHTML =
+      '<section><span class="eyebrow">الاختبارات</span>' +
+      '<h1 style="font-size:26px;margin:12px 0 8px">امتحن نفسك</h1>' +
+      '<p style="color:var(--ink-soft);font-size:15px;max-width:68ch">' +
+      'ابدأ باختبار تحديد المستوى، وبعد كل كورس امتحن فيه. الدرجات بتتحفظ في المتصفح، ' +
+      'ولو جبت أقل من ٦٠٪ ارجع للكورس تاني قبل ما تكمل.</p></section>' +
+      '<section class="section"><div class="quiz-list">' + cards + '</div></section>' +
+      '<section class="section card" style="padding:20px"><h2 style="font-size:17px;margin-bottom:6px">نصيحة</h2>' +
+      '<p style="font-size:14px;color:var(--ink-soft)">الاختبار مش امتحان المدرسة. الغرض إنه يقولك إيه اللي محتاج تراجعه. ' +
+      'لو غلطت، الشرح تحت السؤال هو أهم جزء — اقراه قبل ما تكمل.</p></section>';
+  }
+
+  /* ---------- runner ---------- */
+  function renderQuiz(key) {
+    var q = window.QUIZZES[key];
+    if (!q) { renderList(); return; }
+    var st = (key !== 'placement' && key !== 'final') ? Masar.stageByKey(key) : null;
+    var answered = {};
+    var answeredCount = 0;
+
+    var items = q.questions.map(function (item, qi) {
+      var opts = item.opts.map(function (o, oi) {
+        var k = ['أ', 'ب', 'ج', 'د'][oi] || (oi + 1);
+        return '<button class="opt" type="button" data-q="' + qi + '" data-o="' + oi + '">' +
+          '<span class="k">' + k + '</span><span>' + esc(o) + '</span></button>';
+      }).join('');
+      return '<div class="card q-item" id="q-' + qi + '">' +
+        '<div class="q-num">سؤال ' + A(qi + 1) + ' من ' + A(q.questions.length) + '</div>' +
+        '<div class="q-text">' + esc(item.q) + '</div>' +
+        '<div class="opts">' + opts + '</div>' +
+        '<div class="why" hidden></div>' +
+      '</div>';
+    }).join('');
+
+    app.innerHTML =
+      '<div class="q-wrap">' +
+        '<div class="card q-head">' +
+          '<a href="quizzes.html" style="font-size:13px;color:var(--ink-faint);text-decoration:none">← كل الاختبارات</a>' +
+          '<h1 style="margin-top:10px">' + q.title + '</h1>' +
+          '<p>' + q.intro + '</p>' +
+          '<div class="q-bar"><span id="qbar" style="width:0%"></span></div>' +
+          '<p class="hint" id="qcount" style="margin-top:8px">٠ من ' + A(q.questions.length) + '</p>' +
+        '</div>' +
+        items +
+        '<div id="result"></div>' +
+      '</div>';
+
+    app.querySelectorAll('.opt').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var qi = Number(btn.dataset.q), oi = Number(btn.dataset.o);
+        if (answered[qi]) return;
+        answered[qi] = oi;
+        answeredCount += 1;
+
+        var item = q.questions[qi];
+        var card = document.getElementById('q-' + qi);
+        card.querySelectorAll('.opt').forEach(function (b) {
+          b.disabled = true;
+          var bo = Number(b.dataset.o);
+          if (bo === item.a) b.classList.add('is-right');
+          if (bo === oi && oi !== item.a) b.classList.add('is-wrong');
+        });
+        var why = card.querySelector('.why');
+        why.hidden = false;
+        why.textContent = (oi === item.a ? 'صح. ' : 'الإجابة الصح: ' + item.opts[item.a] + '. ') + item.why;
+
+        var pct = Math.round((answeredCount / q.questions.length) * 100);
+        document.getElementById('qbar').style.width = pct + '%';
+        document.getElementById('qcount').textContent = A(answeredCount) + ' من ' + A(q.questions.length);
+
+        if (answeredCount === q.questions.length) finish();
+      });
+    });
+
+    function finish() {
+      var score = q.questions.reduce(function (acc, item, i) {
+        return acc + (answered[i] === item.a ? 1 : 0);
+      }, 0);
+      var total = q.questions.length;
+      var pct = Math.round((score / total) * 100);
+      Masar.Store.setQuiz(key, score, total);
+
+      var msg, next;
+      if (key === 'placement') {
+        if (pct < 40) {
+          msg = 'مستواك دلوقتي مبتدئ تماماً — وده طبيعي ومش مشكلة.';
+          next = 'ابدأ من <strong>الكورس الأول (من الصفر)</strong> ومتستعجلش عليه. ده اللي هيبني كل حاجة بعده.';
+        } else if (pct < 70) {
+          msg = 'عندك أساس بسيط، بس محتاج تثبيت.';
+          next = 'ابدأ من <strong>الكورس الأول</strong> بس بسرعة أعلى: حلقتين في اليوم لو وقتك يسمح، وبعدها القواعد.';
+        } else {
+          msg = 'مستواك أحسن من مبتدئ بكتير.';
+          next = 'ابدأ من <strong>كورس القواعد (الكورس الرابع)</strong>، وخلي كورس الصفر مراجعة سريعة للكلمات بس.';
+        }
+      } else if (key === 'final') {
+        msg = pct >= 70 ? 'مبروك، ده مستوى نجاح في المستوى الأول.' : 'قربت، بس محتاج مراجعة قبل ما تعدّي للمستوى التاني.';
+        next = pct >= 70
+          ? 'ابدأ المستوى الثاني على قناة ZAmericanEnglish، وحافظ على عادة الـ ٣٠ دقيقة.'
+          : 'ارجع للكورسات اللي جبت فيها أقل درجة، وراجعها بالترتيب، وبعدها عيد الامتحان.';
+      } else {
+        msg = pct >= 80 ? 'ممتاز، الكورس ده اتثبّت.' : (pct >= 60 ? 'كويس، بس فيه نقط محتاجة مراجعة.' : 'الكورس ده محتاج ترجع له تاني.');
+        next = pct >= 60
+          ? 'كمّل في اليوم اللي بعده في الخطة.'
+          : 'ارجع لدروس الكورس ده تاني، وبعدها عيد الاختبار.';
+      }
+
+      var host = document.getElementById('result');
+      host.innerHTML =
+        '<div class="card result">' +
+          '<div class="big">' + A(score) + '</div>' +
+          '<div class="of">من ' + A(total) + ' · ' + A(pct) + '%</div>' +
+          '<h2>' + msg + '</h2>' +
+          '<p>' + next + '</p>' +
+          '<div class="q-foot" style="justify-content:center;margin-top:18px">' +
+            '<a class="btn btn-primary" href="quizzes.html">كل الاختبارات</a>' +
+            '<a class="btn btn-ghost" href="plan.html">الخطة</a>' +
+            '<button class="btn btn-ghost" type="button" id="again">عيد الاختبار</button>' +
+          '</div>' +
+        '</div>';
+      host.scrollIntoView({ block: 'center' });
+      document.getElementById('again').addEventListener('click', function () {
+        renderQuiz(key);
+        window.scrollTo({ top: 0 });
+      });
+    }
+  }
+
+  if (active) renderQuiz(active); else renderList();
+})();
+</script>
+</body>
+</html>

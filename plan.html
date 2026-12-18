@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مسار — الخطة اليومية</title>
+<meta name="description" content="خطة يوم بيوم: ١١٧ يوم، درس واحد كل يوم، مع علامات صح بتتحفظ في المتصفح.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230E7C66'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white' font-family='sans-serif'%3E%D9%85%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<header class="site-head" id="site-head"></header>
+
+<main class="page">
+  <div class="wrap">
+
+    <section>
+      <span class="eyebrow">الخطة</span>
+      <h1 style="font-size:26px;margin:12px 0 8px">يوم بيوم — ١١٧ يوم</h1>
+      <p style="color:var(--ink-soft);font-size:15px;max-width:68ch">
+        درس واحد كل يوم، ٣٠ دقيقة: ٢٠–٢٥ دقيقة فيديو + ٥ دقايق تكتب فيهم ٣ جمل باللي اتعلمته.
+        علّم على الدرس لما تخلصه، والعلامة بتتحفظ في المتصفح على جهازك.
+      </p>
+    </section>
+
+    <div class="card plan-toolbar" style="margin-top:18px">
+      <div class="seg" role="group" aria-label="فلترة الأيام">
+        <button type="button" data-filter="all" aria-pressed="true">الكل</button>
+        <button type="button" data-filter="todo" aria-pressed="false">فاضل</button>
+        <button type="button" data-filter="done" aria-pressed="false">خلصت</button>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="jump" type="button">روح لليوم الحالي</button>
+      <div class="plan-progress">
+        <span id="plan-count">٠ / ١١٧</span>
+        <span class="bar"><span id="plan-bar" style="width:0%"></span></span>
+      </div>
+    </div>
+
+    <div id="days"></div>
+
+    <section class="section" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <a class="btn btn-primary" href="print.html">نسخة للطباعة</a>
+      <a class="btn btn-ghost" href="masar-plan.pdf" download>تحميل الـ PDF</a>
+      <a class="btn btn-ghost" href="quizzes.html">اختبر نفسك</a>
+      <button class="btn btn-ghost" id="reset" type="button" style="margin-inline-start:auto;color:#8A3B2A">مسح كل التقدم</button>
+    </section>
+
+  </div>
+</main>
+
+<footer class="site-foot" id="site-foot"></footer>
+
+<script src="lessons.js"></script>
+<script src="content.js"></script>
+<script src="app.js"></script>
+<script>
+(function () {
+  Masar.renderHeader('plan.html');
+  Masar.renderFooter();
+
+  var filter = 'all';
+  var fmt = new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  function dateFor(day, startISO) {
+    var start = startISO ? new Date(startISO + 'T00:00:00') : new Date();
+    var d = new Date(start.getTime());
+    d.setDate(d.getDate() + (day - 1));
+    return fmt.format(d);
+  }
+
+  function render() {
+    var s = Masar.Store.get();
+    var p = Masar.plan();
+    var done = Masar.doneCount();
+    var total = p.length;
+    document.getElementById('plan-count').textContent = A(done) + ' من ' + A(total);
+    document.getElementById('plan-bar').style.width = (total ? (done / total) * 100 : 0) + '%';
+
+    var next = Masar.nextDay();
+    var todayDay = next ? next.day : -1;
+
+    var html = '';
+    window.STAGES.forEach(function (st) {
+      var days = p.filter(function (d) { return d.stageKey === st.key; });
+      var visible = days.filter(function (d) {
+        if (filter === 'todo') return !s.done[d.key];
+        if (filter === 'done') return !!s.done[d.key];
+        return true;
+      });
+      if (!visible.length) return;
+      var first = days[0].day, last = days[days.length - 1].day;
+      var stDone = days.filter(function (d) { return s.done[d.key]; }).length;
+
+      html += '<section class="stage-block" style="--stage-color:' + st.color + '">' +
+        '<div class="stage-block-head">' +
+          '<span class="dot" aria-hidden="true"></span>' +
+          '<h3>' + st.title + '</h3>' +
+          '<span class="range">من اليوم ' + A(first) + ' إلى ' + A(last) + ' · خلّصت ' + A(stDone) + ' من ' + A(days.length) + '</span>' +
+        '</div>' +
+        '<div class="card" style="overflow:hidden">' +
+        visible.map(function (d) {
+          var isDone = !!s.done[d.key];
+          var isToday = d.day === todayDay;
+          var when = isDone ? 'خلصته في ' + dateFor(d.day, s.started) : 'متوقع: ' + dateFor(d.day, s.started);
+          return '<div class="day' + (isDone ? ' is-done' : '') + (isToday ? ' is-today' : '') + '" id="day-' + d.day + '">' +
+            '<button class="check" type="button" role="checkbox" aria-checked="' + isDone + '" ' +
+              'aria-label="درس اليوم ' + d.day + ': ' + d.title.replace(/"/g, '&quot;') + '" data-key="' + d.key + '">' +
+              '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>' +
+            '</button>' +
+            '<span class="day-body">' +
+              '<span class="day-title" title="' + (d.full || '').replace(/"/g, '&quot;') + '"><span class="day-idx">يوم ' + A(d.day) + '</span>' + d.title + '</span>' +
+              '<span class="day-sub">' + (d.title.indexOf('الحلقة') === 0 || d.title.indexOf('قصة قصيرة') === 0 || d.title.indexOf('درس في كتابة') === 0 ? '' : 'الحلقة ' + A(d.n) + ' · ') + A(d.min) + ' دقيقة · ' + when + '</span>' +
+            '</span>' +
+            '<a class="day-link" href="' + Masar.lessonUrl(d) + '" target="_blank" rel="noopener">شوف الدرس</a>' +
+          '</div>';
+        }).join('') +
+        '</div></section>';
+    });
+
+    if (!html) {
+      html = '<div class="card empty">مفيش أيام في الفلتر ده. ' +
+        (filter === 'done' ? 'لسه ما علّمتش على أي درس.' : 'خلصت كل حاجة 🎉') + '</div>';
+    }
+    document.getElementById('days').innerHTML = html;
+
+    document.querySelectorAll('.check').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        Masar.Store.toggleDone(btn.dataset.key);
+        render();
+      });
+    });
+  }
+
+  document.querySelectorAll('.seg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      filter = b.dataset.filter;
+      document.querySelectorAll('.seg button').forEach(function (x) {
+        x.setAttribute('aria-pressed', String(x === b));
+      });
+      render();
+    });
+  });
+
+  document.getElementById('jump').addEventListener('click', function () {
+    var next = Masar.nextDay();
+    if (!next) return;
+    filter = 'all';
+    document.querySelectorAll('.seg button').forEach(function (x) {
+      x.setAttribute('aria-pressed', String(x.dataset.filter === 'all'));
+    });
+    render();
+    var el = document.getElementById('day-' + next.day);
+    if (el) el.scrollIntoView({ block: 'center' });
+  });
+
+  document.getElementById('reset').addEventListener('click', function () {
+    var btn = this;
+    if (btn.dataset.confirm === '1') {
+      Masar.Store.reset();
+      btn.dataset.confirm = '0';
+      btn.textContent = 'مسح كل التقدم';
+      render();
+      return;
+    }
+    btn.dataset.confirm = '1';
+    btn.textContent = 'متأكد؟ دوس تاني للمسح';
+    setTimeout(function () {
+      if (btn.dataset.confirm === '1') {
+        btn.dataset.confirm = '0';
+        btn.textContent = 'مسح كل التقدم';
+      }
+    }, 4000);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

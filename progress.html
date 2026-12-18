@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مسار — تقدّمي</title>
+<meta name="description" content="متابعة تقدمك: الدروس اللي خلصتها، مستواك، درجات الاختبارات، وموعد نهاية المستوى الأول.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230E7C66'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white' font-family='sans-serif'%3E%D9%85%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<header class="site-head" id="site-head"></header>
+
+<main class="page">
+  <div class="wrap">
+    <section>
+      <span class="eyebrow">تقدّمي</span>
+      <h1 style="font-size:26px;margin:12px 0 8px">إنت فين دلوقتي</h1>
+      <p style="color:var(--ink-soft);font-size:15px">الأرقام دي محفوظة على المتصفح اللي إنت فاتح منه الموقع.</p>
+    </section>
+
+    <section class="section stat-grid" id="stats"></section>
+
+    <section class="section">
+      <div class="section-head"><div><h2>الرتبة</h2><p>كل ما تخلص دروس أكتر، تطلع رتبة.</p></div></div>
+      <div class="ladder" id="ladder"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><div><h2>الكورسات</h2><p>كل كورس خلص منه كام.</p></div></div>
+      <div class="stage-grid" id="stage-bars"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><div><h2>درجات الاختبارات</h2><p>آخر درجة في كل اختبار.</p></div></div>
+      <div class="card" id="scores" style="overflow:hidden"></div>
+    </section>
+
+    <section class="section" style="display:flex;gap:10px;flex-wrap:wrap">
+      <a class="btn btn-primary" href="plan.html">كمّل الخطة</a>
+      <a class="btn btn-ghost" href="print.html">نسخة PDF للطباعة</a>
+    </section>
+  </div>
+</main>
+
+<footer class="site-foot" id="site-foot"></footer>
+
+<script src="lessons.js"></script>
+<script src="content.js"></script>
+<script src="app.js"></script>
+<script>
+(function () {
+  Masar.renderHeader('progress.html');
+  Masar.renderFooter();
+
+  var s = Masar.Store.get();
+  var p = Masar.plan();
+  var total = p.length;
+  var done = Masar.doneCount();
+  var tier = Masar.tierFor(done);
+  var pct = Math.round((done / total) * 100);
+
+  var dates = new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+  var start = s.started ? new Date(s.started + 'T00:00:00') : null;
+  var eta = null;
+  if (start) {
+    eta = new Date(start.getTime());
+    eta.setDate(eta.getDate() + (total - 1));
+  }
+
+  var quizCount = Object.keys(s.quiz).length;
+  var avg = quizCount
+    ? Math.round(Object.keys(s.quiz).reduce(function (a, k) {
+        var r = s.quiz[k]; return a + (r.score / r.total) * 100;
+      }, 0) / quizCount)
+    : 0;
+
+  document.getElementById('stats').innerHTML =
+    stat('دروس خلصتها', A(done) + ' من ' + A(total)) +
+    stat('نسبة الخطة', A(pct) + '%') +
+    stat('رتبتك', tier.name) +
+    stat('متوسط الاختبارات', quizCount ? A(avg) + '%' : '—') +
+    stat('بدأت في', start ? dates.format(start) : 'لسه ما بدأتش', true) +
+    stat('متوقع تخلص', eta ? dates.format(eta) : '—', true) +
+    stat('باقي', A(total - done) + ' درس') +
+    stat('وقت متبقي', 'حوالي ' + A(Math.round((total - done) * 0.5)) + ' ساعة');
+
+  function stat(k, v, small) {
+    return '<div class="card stat"><div class="k">' + k + '</div>' +
+      '<div class="v' + (small ? ' sm' : '') + '">' + v + '</div></div>';
+  }
+
+  document.getElementById('ladder').innerHTML = window.TIERS.map(function (t, i) {
+    var isCur = t.name === tier.name;
+    var passed = done > t.max;
+    return '<div class="rung' + (isCur ? ' is-current' : '') + (passed ? ' is-passed' : '') + '">' +
+      '<span class="medal" aria-hidden="true">' + (passed ? '✓' : (i + 1)) + '</span>' +
+      '<div><h3>' + t.name + '</h3><p>' + t.note + '</p></div>' +
+      '<span class="need">' + A(t.min) + (t.max >= total ? '+' : '–' + A(t.max)) + ' درس</span>' +
+    '</div>';
+  }).join('');
+
+  document.getElementById('stage-bars').innerHTML = window.STAGES.map(function (st) {
+    var d = Masar.stageDone(st.key);
+    var n = window.LESSONS[st.key].count;
+    var pc = Math.round((d / n) * 100);
+    return '<article class="card stage" style="--stage-color:' + st.color + '">' +
+      '<div class="stage-top"><span class="stage-num" aria-hidden="true">' + st.num + '</span>' +
+      '<div><h3>' + st.title + '</h3><div class="en">' + st.en + '</div></div>' +
+      '<span class="stage-tag">' + A(pc) + '%</span></div>' +
+      '<div class="bar"><span style="width:' + pc + '%"></span></div>' +
+      '<div class="stage-foot"><span>' + A(d) + ' من ' + A(n) + '</span>' +
+      '<a href="quizzes.html?q=' + st.key + '" style="color:var(--brand-deep);font-weight:600;text-decoration:none">اختبار الكورس</a></div>' +
+    '</article>';
+  }).join('');
+
+  var rows = [['placement', 'اختبار تحديد المستوى']]
+    .concat(window.STAGES.map(function (x) { return [x.key, 'اختبار: ' + x.title]; }))
+    .concat([['final', 'امتحان المستوى الأول']]);
+
+  document.getElementById('scores').innerHTML = rows.map(function (r) {
+    var rec = s.quiz[r[0]];
+    var val = rec ? A(rec.score) + ' من ' + A(rec.total) + ' · ' + A(Math.round((rec.score / rec.total) * 100)) + '%' : '—';
+    var color = rec ? (rec.score / rec.total >= 0.6 ? 'var(--brand-deep)' : '#8A3B2A') : 'var(--ink-faint)';
+    return '<div class="day" style="justify-content:space-between">' +
+      '<span class="day-body"><span class="day-title" style="font-size:14px">' + r[1] + '</span></span>' +
+      '<span style="font-weight:600;color:' + color + ';font-size:13.5px">' + val + '</span>' +
+    '</div>';
+  }).join('');
+})();
+</script>
+</body>
+</html>

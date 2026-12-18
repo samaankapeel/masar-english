@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مسار — الكورسات</title>
+<meta name="description" content="كورسات المستوى الأول كاملة مرتبة: من الصفر، قراءة، صوتيات، قواعد، استماع، محادثة، كتابة.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230E7C66'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white' font-family='sans-serif'%3E%D9%85%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<header class="site-head" id="site-head"></header>
+
+<main class="page">
+  <div class="wrap">
+
+    <section class="card" style="padding:24px">
+      <span class="eyebrow">المستوى الأول</span>
+      <h1 style="font-size:26px;margin:12px 0 8px">مراحل تعلم الإنجليزي من الصفر</h1>
+      <p style="color:var(--ink-sub, #525C71);font-size:15px;max-width:70ch">
+        المستوى الأول مش كورس واحد، ده ٧ كورسات كل واحد بيعالج حاجة. الترتيب اللي تحت هو الترتيب الصح:
+        تبدأ بالكلمات الأساسية، بعدها تتعلم تقرا، بعدها تظبط النطق، بعدها القواعد، وبعد كده المهارات —
+        استماع، محادثة، وأخيراً كتابة. لو بدأت بالكتابة أو القواعد قبل الكلمات، هتحس إنك بتحفظ من غير ما تفهم.
+      </p>
+      <div class="hero-meta">
+        <span class="chip">٧ كورسات</span>
+        <span class="chip">١١٧ درس</span>
+        <span class="chip">حوالي ٢٩ ساعة فيديو</span>
+        <span class="chip">درس واحد كل يوم، يعني ١٧ أسبوع</span>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="stage-grid" id="stages"></div>
+    </section>
+
+    <section class="section card" style="padding:22px">
+      <h2 style="font-size:19px;margin-bottom:8px">إزاي تستخدم كل كورس؟</h2>
+      <p style="color:var(--ink-soft);font-size:14.5px">
+        مفيش كورس بيتفرّج عليه بس. كل كورس له طريقة: الصوتيات بتتعمل بالفم، القواعد بتتعمل بالكتابة،
+        القراءة بتتعمل بالسياق، والمحادثة بتتعمل بالصوت العالي. الطريقة مكتوبة فوق كل كورس في الكارت بتاعه،
+        ومكتوبة كمان في خطة اليوم في <a href="plan.html" style="color:var(--brand-deep);font-weight:600">صفحة الخطة</a>.
+      </p>
+    </section>
+
+  </div>
+</main>
+
+<footer class="site-foot" id="site-foot"></footer>
+
+<script src="lessons.js"></script>
+<script src="content.js"></script>
+<script src="app.js"></script>
+<script>
+(function () {
+  Masar.renderHeader('courses.html');
+  Masar.renderFooter();
+
+  var host = document.getElementById('stages');
+  host.innerHTML = window.STAGES.map(function (st) {
+    var pl = window.LESSONS[st.key];
+    var done = Masar.stageDone(st.key);
+    var total = pl.count;
+    var pct = Math.round((done / total) * 100);
+    var firstDay = Masar.plan().filter(function (d) { return d.stageKey === st.key; })[0];
+    var lastDay = Masar.plan().filter(function (d) { return d.stageKey === st.key; }).slice(-1)[0];
+    var lessons = pl.lessons.map(function (l) {
+      var url = 'https://www.youtube.com/watch?v=' + l.vid + '&list=' + pl.playlist + '&index=' + l.n;
+      return '<div class="lesson-row">' +
+        '<span class="n">' + A(l.n) + '</span>' +
+        '<a class="t" href="' + url + '" target="_blank" rel="noopener" title="' + l.title.replace(/"/g, '&quot;') + '">' + (l.short || l.title) + '</a>' +
+        '<span class="d">' + A(l.min) + ' د</span></div>';
+    }).join('');
+
+    return '<article class="card stage" style="--stage-color:' + st.color + '">' +
+      '<div class="stage-top">' +
+        '<span class="stage-num" aria-hidden="true">' + st.num + '</span>' +
+        '<div><h3>' + st.title + '</h3><div class="en">' + st.en + '</div></div>' +
+        '<span class="stage-tag">' + st.tag + '</span>' +
+      '</div>' +
+      '<p class="stage-fixes"><strong style="color:var(--ink)">بيعالج إيه:</strong> ' + st.fixes + '</p>' +
+      '<p class="stage-fixes" style="margin-top:8px"><strong style="color:var(--ink)">إزاي تذاكره:</strong> ' + st.how + '</p>' +
+      '<div class="bar"><span style="width:' + pct + '%"></span></div>' +
+      '<div class="stage-foot">' +
+        '<span>' + A(done) + ' من ' + A(total) + ' درس · من اليوم ' + A(firstDay.day) + ' إلى ' + A(lastDay.day) + '</span>' +
+        '<span>' + A(pct) + '%</span>' +
+      '</div>' +
+      '<div class="stage-actions">' +
+        '<a class="btn btn-primary btn-sm" href="' + Masar.playlistUrl(st.key) + '" target="_blank" rel="noopener">قائمة التشغيل الرسمية</a>' +
+        '<a class="btn btn-ghost btn-sm" href="quizzes.html?q=' + st.key + '">اختبار الكورس</a>' +
+      '</div>' +
+      '<details class="lessons"><summary>' + A(total) + ' درس — اعرضهم كلهم</summary>' + lessons + '</details>' +
+    '</article>';
+  }).join('');
+})();
+</script>
+</body>
+</html>
